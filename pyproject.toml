@@ -1,0 +1,14 @@
+[project]
+name = "lr-project"
+version = "0.1.0"
+description = "Deep-reinforcement learning project for the 2026 Legged Robots Course"
+readme = "README.md"
+authors = [
+    { name = "Louis Gevers", email = "louis.gevers@epfl.ch" }
+]
+requires-python = ">=3.12.11"
+dependencies = []
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
