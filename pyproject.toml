@@ -7,7 +7,9 @@ authors = [
     { name = "Louis Gevers", email = "louis.gevers@epfl.ch" }
 ]
 requires-python = ">=3.12.11"
-dependencies = []
+dependencies = [
+    "mjlab==1.6.0",
+]
 
 [build-system]
 requires = ["setuptools>=61"]
