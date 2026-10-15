@@ -1,5 +1,4 @@
-import torch
-from typing import Callable
+import os
 from IPython.display import IFrame, display
 
 from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
@@ -28,6 +27,7 @@ def interactive(
     # URL depending on whether we are on gnoto
     port = viewer._server.get_port()
     if utils.is_gnoto():
+        os.environ["MUJOCO_GL"] = "disable"
         src = f"https://gnoto.epfl.ch/user-redirect/proxy/{port}"
     else:
         src = f"http://localhost:{port}"
