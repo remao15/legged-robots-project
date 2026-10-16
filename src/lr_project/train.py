@@ -164,8 +164,7 @@ def tensorboard(
         src = f"https://gnoto.epfl.ch/user-redirect/proxy/{port}/"
     else:
         src = f"http://localhost:{port}/"
-    display(IFrame(src=src, width="100%", height=f"{height_px}px"))
-    print(f"TensorBoard: {src}")
+    print(f"Tensorboard server running! Monitor your training here: {src}")
 
 
 def stop_tensorboard() -> None:
