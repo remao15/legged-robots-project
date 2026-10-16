@@ -1,6 +1,7 @@
 from IPython.display import IFrame, display
 
 from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
+from mjlab.rl import RslRlOnPolicyRunnerCfg
 from mjlab.viewer.viser import ViserPlayViewer
 
 from lr_project import utils, policies
@@ -10,6 +11,7 @@ def interactive(
     env_cfg: ManagerBasedRlEnvCfg,
     policy: policies.Policy,
     *,
+    rl_cfg: RslRlOnPolicyRunnerCfg | None = None,
     frame_rate: int = 30,
     height_px: int = 600,
 ):
@@ -18,7 +20,7 @@ def interactive(
     env.reset()
 
     # Make the policy
-    policy = policies.make_policy(env, policy)
+    policy = policies.make_policy(env, policy, rl_cfg=rl_cfg)
 
     # Instantiate viewer with internal web server
     viewer = ViserPlayViewer(env=env, policy=policy, frame_rate=frame_rate)
@@ -38,3 +40,8 @@ def interactive(
     viewer.run(catch_sigint=True)
 
     viewer.close()
+
+    # Clean up
+    del env
+    del policy
+    del viewer
