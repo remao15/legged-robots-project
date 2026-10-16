@@ -28,8 +28,8 @@ def train(
     env_cfg: ManagerBasedRlEnvCfg,
     rl_cfg: RslRlOnPolicyRunnerCfg,
     *,
-    run_name: str = "",
-    experiment_name: str | None = None,
+    experiment: str,
+    variant: str,
     max_minutes: float | None = None,
     resume_from: str | Path | None = None,
     log_root: str | Path = LOG_ROOT,
@@ -49,13 +49,12 @@ def train(
     rl_cfg = copy.deepcopy(rl_cfg)
     rl_cfg.logger = "tensorboard"
     rl_cfg.upload_model = False
-    if experiment_name is not None:
-        rl_cfg.experiment_name = experiment_name
-    rl_cfg.run_name = run_name
+    rl_cfg.experiment_name = experiment
+    rl_cfg.run_name = variant
 
     # Run directory.
     stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    dir_name = f"{stamp}_{run_name}" if run_name else stamp
+    dir_name = f"{stamp}_{variant}"
     run_dir = (Path(log_root) / rl_cfg.experiment_name / dir_name).resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
     dump_yaml(run_dir / "params" / "env.yaml", asdict(env_cfg))

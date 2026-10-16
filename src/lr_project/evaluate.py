@@ -26,10 +26,12 @@ def collect_rollouts(
     checkpoint: str | Path,
     commands: list[tuple[float, float, float]],
     *,
+    name: str,
     robots_per_command: int = 10,
     duration_s: float = 10.0,
     command_name: str = "joystick",
     seed: int = 42,
+    overwrite: bool = False,
 ) -> Rollout:
     checkpoint = Path(checkpoint).resolve(True)
     meta = {
@@ -40,6 +42,19 @@ def collect_rollouts(
         "command_name": command_name,
         "seed": seed,
     }
+
+    path = checkpoint.parent / "eval" / f"{name}_{checkpoint.stem}.npz"
+    if path.exists() and not overwrite:
+        try:
+            cached = Rollout.load(path)
+        except TypeError:
+            cached = None
+        if cached is not None and cached.meta == meta:
+            print(f"[evaluate] loaded {path} (already evaluated)")
+            return cached
+        print(
+            f"[evaluate] {path.name} is outdated or has different settings, re-running"
+        )
 
     num_envs = len(commands) * robots_per_command
     print(
@@ -112,7 +127,7 @@ def collect_rollouts(
     finally:
         vec_env.close()
 
-    return Rollout(
+    rollout = Rollout(
         dt=env.step_dt,
         cmd=cmd.cpu().numpy(),
         alive=alive.cpu().numpy(),
@@ -130,6 +145,10 @@ def collect_rollouts(
         foot_height=foot_height.cpu().numpy(),
         meta=meta,
     )
+
+    rollout.save(path)
+
+    return rollout
 
 
 def _make_eval_env_cfg(
