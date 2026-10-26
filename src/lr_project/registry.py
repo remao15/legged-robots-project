@@ -1,6 +1,7 @@
 from pathlib import Path
 from dataclasses import dataclass
 
+from IPython.display import Markdown, display
 
 LOG_ROOT = Path("../logs")
 
@@ -61,3 +62,10 @@ def runs(
         found = [run for run in found if run.variant == variant]
 
     return found
+
+
+def show(runs: list[Run]) -> None:
+    lines = ["| experiment | variant | created |", "| --- | --- | --- |"]
+    for run in runs:
+        lines.append(f"| {run.experiment} | {run.variant} | {run.created} |")
+    display(Markdown("\n".join(lines)))
