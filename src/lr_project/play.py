@@ -14,6 +14,7 @@ def interactive(
     rl_cfg: RslRlOnPolicyRunnerCfg | None = None,
     frame_rate: int = 30,
     height_px: int = 600,
+    local_display: bool = False,
 ):
     # Build the environment
     env = ManagerBasedRlEnv(env_cfg, device=utils.device())
@@ -33,13 +34,16 @@ def interactive(
         src = f"http://localhost:{port}"
 
     # Display IFrame BEFORE starting the blocking loop
-    display(IFrame(src=src, width="100%", height=f"{height_px}px"))
+    if local_display:
+        display(IFrame(src=src, width="100%", height=f"{height_px}px"))
     print(f"URL to interactive simulation: {src}")
 
     # Blocks main thread, interrupts are caught by viewer.run
     viewer.run(catch_sigint=True)
 
     viewer.close()
+
+    print("Viewer closed!")
 
     # Clean up
     del env
