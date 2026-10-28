@@ -6,6 +6,7 @@ import torch
 
 from mjlab.entity import Entity
 from mjlab.managers.scene_entity_config import SceneEntityCfg
+from mjlab.sensor import RayCastSensor
 
 _DEFAULT_ASSET_CFG = SceneEntityCfg("robot")
 
@@ -138,3 +139,27 @@ def generated_command(env: ManagerBasedRlEnv, command_name: str) -> torch.Tensor
     command = env.command_manager.get_command(command_name)
     assert type(command) is not None
     return command
+
+
+#####################################
+# EXTEROCEPTION
+#####################################
+
+
+def height_scan(
+    env: ManagerBasedRlEnv,
+    sensor_name: str,
+) -> torch.Tensor:
+    sensor: RayCastSensor = env.scene[sensor_name]
+    miss_value = sensor.cfg.max_distance
+
+    data = sensor.data
+    F, N = sensor.num_frames, sensor.num_rays_per_frame
+    B = data.distances.shape[0]
+
+    frame_z = data.frame_pos_w[:, :, 2:3]  # [B, F, 1]
+    hit_z = data.hit_pos_w[..., 2].view(B, F, N)  # [B, F, N]
+    heights = (frame_z - hit_z).view(B, F * N)
+
+    miss_mask = data.distances < 0
+    return torch.where(miss_mask, torch.full_like(heights, miss_value), heights)

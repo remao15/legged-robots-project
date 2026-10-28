@@ -6,11 +6,13 @@ from mjlab.sim import SimulationCfg, MujocoCfg
 from mjlab.terrains.config import pyramid_stairs, pyramid_stairs_inv
 
 from mjlab.sensor.contact_sensor import ContactSensorCfg, ContactMatch
+from mjlab.sensor import RayCastSensorCfg, ObjRef, GridPatternCfg
 
 from lr_project.assets.robots.unitree_go2.go2_constants import get_go2_robot_cfg
 
 FEET_CONTACT_SENSOR = "feet_contact"
 BAD_CONTACT_SENSOR = "bad_contact"
+TERRAIN_SCAN_SENSOR = "terrain_scan"
 
 
 def make_scene_cfg(
@@ -29,14 +31,31 @@ def make_scene_cfg(
         secondary=ContactMatch(mode="body", pattern="terrain"),
         fields=("found", "force"),
         reduce="netforce",
+        track_air_time=True,
         num_slots=1,
     )
+
+    sensors = [feet_contact]
+
+    if terrain == "stairs":
+        # Add terrain scan if doing stairs
+        terrain_scan = RayCastSensorCfg(
+            name=TERRAIN_SCAN_SENSOR,
+            frame=ObjRef(type="body", name="base_link", entity="robot"),
+            ray_alignment="yaw",
+            pattern=GridPatternCfg(size=(1.6, 1.0), resolution=0.2),
+            max_distance=5.0,
+            exclude_parent_body=True,
+            include_geom_groups=(0,),  # Terrain only.
+            debug_vis=True,
+        )
+        sensors.append(terrain_scan)
 
     return SceneCfg(
         num_envs=num_envs,
         terrain=_make_terrain_cfg(terrain),
         entities={robot_entity_name: get_go2_robot_cfg(control_mode)},
-        sensors=(feet_contact,),
+        sensors=sensors,
     )
 
 
