@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Louis Gevers
+# SPDX-License-Identifier: BSD-3-Clause
 from typing import Literal
 from importlib.resources import files
 

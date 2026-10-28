@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Louis Gevers
+# SPDX-License-Identifier: BSD-3-Clause
 from IPython.display import IFrame, display
 
 from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg

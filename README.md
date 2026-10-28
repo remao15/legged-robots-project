@@ -128,6 +128,7 @@ Submit:
 3. **Log folder of your best policies**, i.e. specifically 2 folders only:
     - your best performing `flat` run
     - your best performing `train` run
+
 **Written text goes only in the `[ANSWER]` cells** of the notebooks and must **respect the length limit** of each cell.
 Be concise: a short, precise answer backed by a figure or a number is worth more than a long one.
 Every number you mention must come from a cell in the notebook.

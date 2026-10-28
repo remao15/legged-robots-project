@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Louis Gevers
+# SPDX-License-Identifier: BSD-3-Clause
 from lr_project.mdp.actions import *
 from lr_project.mdp.commands import *
 from lr_project.mdp.curriculum import *

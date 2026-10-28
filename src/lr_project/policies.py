@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Louis Gevers
+# SPDX-License-Identifier: BSD-3-Clause
 import os
 import torch
 from pathlib import Path

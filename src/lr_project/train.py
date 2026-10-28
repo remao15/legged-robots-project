@@ -1,3 +1,5 @@
+# Copyright (c) 2026 Louis Gevers
+# SPDX-License-Identifier: BSD-3-Clause
 import copy
 import re
 import socket
@@ -34,16 +36,6 @@ def train(
     resume_from: str | Path | None = None,
     log_root: str | Path = LOG_ROOT,
 ) -> Path:
-    """Train a PPO policy and return the run directory.
-
-    Logs go to <log_root>/<experiment_name>/<date>_<run_name>/ (TensorBoard
-    event files, checkpoints model_<it>.pt and the configs as yaml).
-
-    max_minutes: stop after the first chunk of iterations that exceeds this
-        wall-clock budget (None = run all rl_cfg.max_iterations).
-    resume_from: checkpoint whose actor/critic weights initialize training.
-        Optimizer state and iteration counter start fresh (fine-tuning).
-    """
     # Copy so the caller's configs are never modified.
     env_cfg = copy.deepcopy(env_cfg)
     rl_cfg = copy.deepcopy(rl_cfg)
