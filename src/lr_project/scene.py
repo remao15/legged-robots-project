@@ -124,13 +124,13 @@ def _make_terrain_cfg(terrain: Literal["flat", "stairs"]) -> TerrainEntityCfg:
                 num_cols=2,
                 sub_terrains={
                     "stairs_down": pyramid_stairs(
-                        proportion=0.2,
+                        proportion=0.5,
                         step_height_range=(0.0, 0.2),
                         border_width=3.0,
                         platform_width=1.5,
                     ),
                     "stairs_up": pyramid_stairs_inv(
-                        proportion=0.2,
+                        proportion=0.5,
                         step_height_range=(0.0, 0.2),
                         border_width=3.0,
                         platform_width=1.5,
