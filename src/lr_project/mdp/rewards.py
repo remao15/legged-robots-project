@@ -76,6 +76,16 @@ def body_angular_velocity_penalty(
     return torch.sum(torch.square(ang_vel_xy), dim=1)
 
 
+def angular_momentum_penalty(
+    env: ManagerBasedRlEnv,
+    sensor_name: str,
+) -> torch.Tensor:
+    angmom_sensor: BuiltinSensor = env.scene[sensor_name]
+    angmom = angmom_sensor.data
+    angmom_magnitude_sq = torch.sum(torch.square(angmom), dim=-1)
+    return angmom_magnitude_sq
+
+
 def joint_vel_l2(
     env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG
 ) -> torch.Tensor:
@@ -124,6 +134,24 @@ def sensor_acc_norm(env: ManagerBasedRlEnv, sensor_name: str) -> torch.Tensor:
     return torch.norm(acc, dim=1)
 
 
+def sensors_acc_l2(
+    env: ManagerBasedRlEnv, sensor_names: tuple[str, ...]
+) -> torch.Tensor:
+    acc = torch.stack([env.scene[name].data for name in sensor_names], dim=1)
+    acc = acc.clone()
+    acc[..., 2] -= 9.81  # remove gravity
+    return torch.sum(torch.square(acc), dim=(1, 2))
+
+
+def sensors_acc_norm(
+    env: ManagerBasedRlEnv, sensor_names: tuple[str, ...]
+) -> torch.Tensor:
+    acc = torch.stack([env.scene[name].data for name in sensor_names], dim=1)
+    acc = acc.clone()
+    acc[:, 2] -= 9.81  # remove gravity
+    return torch.norm(acc, dim=1)
+
+
 def contacts_penalty(env: ManagerBasedRlEnv, sensor_name: str) -> torch.Tensor:
     sensor: ContactSensor = env.scene[sensor_name]
     return torch.sum(sensor.data.found, dim=1)
@@ -138,6 +166,14 @@ def action_rate_l2(env: ManagerBasedRlEnv) -> torch.Tensor:
     return torch.sum(
         torch.square(env.action_manager.action - env.action_manager.prev_action), dim=1
     )
+
+
+def flat_orientation_l2(
+    env: ManagerBasedRlEnv,
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+) -> torch.Tensor:
+    asset: Entity = env.scene[asset_cfg.name]
+    return torch.sum(torch.square(asset.data.projected_gravity_b[:, :2]), dim=1)
 
 
 def feet_air_time(

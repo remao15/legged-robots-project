@@ -48,15 +48,15 @@ def get_go2_articulation(
     elif control_mode == "pd":
         hip_actuator_cfg = BuiltinPositionActuatorCfg(
             target_names_expr=(".*_hip_joint", ".*_thigh_joint"),
-            stiffness=25.0,
-            damping=0.5,
+            stiffness=20.0,
+            damping=1.0,
             effort_limit=23.5,
             armature=0.01,
         )
         thigh_actuator_cfg = BuiltinPositionActuatorCfg(
             target_names_expr=(".*_calf_joint",),
-            stiffness=25.0,
-            damping=0.5,
+            stiffness=40.0,
+            damping=2.0,
             effort_limit=45,
             armature=0.02,
         )

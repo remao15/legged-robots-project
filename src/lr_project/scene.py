@@ -8,13 +8,28 @@ from mjlab.sim import SimulationCfg, MujocoCfg
 from mjlab.terrains.config import pyramid_stairs, pyramid_stairs_inv
 
 from mjlab.sensor.contact_sensor import ContactSensorCfg, ContactMatch
-from mjlab.sensor import RayCastSensorCfg, ObjRef, GridPatternCfg
+from mjlab.sensor import RayCastSensorCfg, ObjRef, GridPatternCfg, BuiltinSensorCfg
 
 from lr_project.assets.robots.unitree_go2.go2_constants import get_go2_robot_cfg
 
+# Contact sensors
 FEET_CONTACT_SENSOR = "feet_contact"
-BAD_CONTACT_SENSOR = "bad_contact"
+BASE_CONTACT_SENSOR = "base_contact"
+LEG_CONTACT_SENSOR = "leg_contact"
+
+# Exteroception
 TERRAIN_SCAN_SENSOR = "terrain_scan"
+
+# Feet sensors
+FOOT_SITES = ("FL", "FR", "RL", "RR")
+FOOT_ACC_SENSORS = tuple(f"{foot}_foot_acc" for foot in FOOT_SITES)
+FOOT_VEL_SENSORS = tuple(f"{foot}_foot_vel" for foot in FOOT_SITES)
+
+# mujoco builtin sensors
+BASE_IMU_ANG_VEL = "robot/imu_ang_vel"
+BASE_IMU_LIN_VEL = "robot/imu_lin_vel"
+BASE_IMU_LIN_ACC = "robot/imu_lin_acc"
+ROBOT_ANGULAR_MOMENTUM = "robot/root_angmom"
 
 
 def make_scene_cfg(
@@ -37,7 +52,40 @@ def make_scene_cfg(
         num_slots=1,
     )
 
-    sensors = [feet_contact]
+    # Base contact sensor
+    base_contact = ContactSensorCfg(
+        name=BASE_CONTACT_SENSOR,
+        primary=ContactMatch(
+            mode="geom",
+            entity="robot",
+            pattern=("base.*_collision",),
+        ),
+        secondary=ContactMatch(mode="body", pattern="terrain"),
+        fields=("found",),
+        reduce="none",
+    )
+
+    # Leg contact sensor
+    leg_contact = ContactSensorCfg(
+        name=LEG_CONTACT_SENSOR,
+        primary=ContactMatch(
+            mode="geom",
+            entity="robot",
+            pattern=(".*_thigh_collision", ".*_hip_collision", ".*_calf1_collision"),
+        ),
+        secondary=ContactMatch(mode="body", pattern="terrain"),
+        fields=("found",),
+        reduce="none",
+    )
+
+    sensors = [feet_contact, base_contact, leg_contact]
+
+    for foot, acc_name, vel_name in zip(FOOT_SITES, FOOT_ACC_SENSORS, FOOT_VEL_SENSORS):
+        site = ObjRef(type="site", name=f"{robot_entity_name}/{foot}")
+        sensors += [
+            BuiltinSensorCfg(name=acc_name, sensor_type="framelinacc", obj=site),
+            BuiltinSensorCfg(name=vel_name, sensor_type="framelinvel", obj=site),
+        ]
 
     if terrain == "stairs":
         # Add terrain scan if doing stairs
