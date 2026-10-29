@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Louis Gevers
 # SPDX-License-Identifier: BSD-3-Clause
+import copy
 from IPython.display import IFrame, display
 
 from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
@@ -13,11 +14,16 @@ def interactive(
     env_cfg: ManagerBasedRlEnvCfg,
     policy: policies.Policy,
     *,
+    num_envs: int = 8,
     rl_cfg: RslRlOnPolicyRunnerCfg | None = None,
     frame_rate: int = 30,
     height_px: int = 600,
     local_display: bool = False,
 ):
+    # Update number of environments
+    env_cfg = copy.deepcopy(env_cfg)
+    env_cfg.scene.num_envs = num_envs
+
     # Build the environment
     env = ManagerBasedRlEnv(env_cfg, device=utils.device())
     env.reset()
