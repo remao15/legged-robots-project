@@ -45,3 +45,32 @@ def root_height_below_minimum(
 ) -> torch.Tensor:
     asset: Entity = env.scene[asset_cfg.name]
     return asset.data.root_link_pos_w[:, 2] < minimum_height
+
+
+def terrain_edge_reached(
+    env: ManagerBasedRlEnv,
+    threshold_fraction: float = 0.95,
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+) -> torch.Tensor:
+    terrain = env.scene.terrain
+    if terrain is None or terrain.cfg.terrain_type != "generator":
+        return torch.zeros(env.num_envs, device=env.device, dtype=torch.bool)
+
+    terrain_generator = terrain.cfg.terrain_generator
+    if terrain_generator is None:
+        return torch.zeros(env.num_envs, device=env.device, dtype=torch.bool)
+
+    asset: Entity = env.scene[asset_cfg.name]
+    displacement = (
+        asset.data.root_link_pos_w[:, :2] - env.scene.env_origins[:, :2]
+    ).abs()
+
+    half_x = terrain_generator.size[0] / 2.0 * threshold_fraction
+    half_y = terrain_generator.size[1] / 2.0 * threshold_fraction
+
+    at_edge = (displacement[:, 0] > half_x) | (displacement[:, 1] > half_y)
+
+    # Don't fire on the first 2 steps after reset (position may be stale).
+    at_edge &= env.episode_length_buf > 2
+
+    return at_edge
