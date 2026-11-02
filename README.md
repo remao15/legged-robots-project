@@ -132,7 +132,7 @@ This article (along with others you might see in class or look up on your own) i
 
 ## Submission
  
-Submit:
+Submit on Moodle (in a zip file):
  
 1. **The notebooks `01_flat_terrain.ipynb`, `02_flat_analysis.ipynb` and `03_stairs.ipynb`, fully executed with all outputs saved.**
    Run every cell you rely on, so that all figures, tables and printed results are visible without re-running anything (as if this was a report).
@@ -148,6 +148,12 @@ Submit:
 **Written text goes only in the `[ANSWER]` cells** of the notebooks and must **respect the length limit** of each cell.
 Be concise: a short, precise answer backed by a figure or a number is worth more than a long one.
 Every number you mention must come from a cell in the notebook.
- 
+
+⚠️ submission size is limited to **500 MB**, **plan ahead** of the submission deadline (see Moodle) to make sure your file fits this maximum size.
+Furthermore, **gnoto servers might be busy close to the deadline!**
+Some tips to keep file size under control:
+- Compress videos, and if still too heavy, submit the powerpoint as a PDF with links to your videos
+- Remove the initial checkpoint file (`model_0.pt`) from your log folders.
+
 The presentation is followed by an oral exam, where you will answer questions on your design choices, your results and your code.
-We provide example questions throughout the notebook that you have to think about and that we might ask during the exam.
+We provide example questions throughout the notebooks that you have to think about and that we might ask during the exam.
