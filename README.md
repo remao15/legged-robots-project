@@ -37,9 +37,11 @@ First open gnoto and clone the project repository:
 1. Log in to [gnoto.epfl.ch](https://gnoto.epfl.ch) with your EPFL account (waiting time to get a server access depends on how busy it is)
 2. In the top left corner select `Git > Clone a repository`
 3. Enter the git repository URL: https://gitlab.epfl.ch/lgevers/2026-lr-project.git (cloning via SSH is not supported)
-4. Enter username and password:
+4. Tick `Download repository` and click `Clone`
+5. Enter username and password:
    - Username: your **GASPAR** username
    - Password: use the **personal access token** on the project page in Moodle, NOT your GASPAR password.
+6. Click `Ok`
 
 After cloning, install the virtual environment for the project.
 Note that depending on server usage, this might take some time:
