@@ -33,7 +33,23 @@ Feel free to work on this notebook locally on your laptop instead of gnoto if th
 
 ### Option A: gnoto
 
-TODO: still working on gnoto access!
+First open gnoto and clone the project repository:
+1. Log in to [gnoto.epfl.ch](https://gnoto.epfl.ch) with your EPFL account (waiting time to get a server access depends on how busy it is)
+2. In the top left corner select `Git > Clone a repository`
+3. Enter the git repository URL: https://gitlab.epfl.ch/lgevers/2026-lr-project.git (cloning via SSH is not supported)
+4. Enter username and password:
+   - Username: your **GASPAR** username
+   - Password: use the **personal access token** on the project page in Moodle, NOT your GASPAR password.
+
+After cloning, install the virtual environment for the project.
+Note that depending on server usage, this might take some time:
+1. Open a terminal in gnoto `File > New > Terminal`
+2. `cd` into the `2026-lr-project` repository
+3. Run the installation script with `bash gnoto.sh`
+4. Test your installation using the 00_setup_check.ipynb notebook
+
+Make sure to use the created `LR Project Kernel` for all of your notebooks.
+If you are running into any issues, please let the TAs know so we can help you as well as other students out.
 
 ### Option B: your own PC with an NVIDIA GPU
 
