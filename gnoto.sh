@@ -1,6 +1,10 @@
 #!/bin/bash
 set -e
 
+source "$HOME/.bash_functions/03_jnb.sh"
+source "$HOME/.bash_functions/10_venvs.sh"
+source "$HOME/.bash_functions/11_kernels.sh"
+
 ENV_NAME="lr-project"
 KERNEL_DISPLAY="LR Project Kernel"
 
