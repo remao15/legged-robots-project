@@ -134,7 +134,7 @@ This article (along with others you might see in class or look up on your own) i
 
 ## Submission
  
-Submit on Moodle (in a zip file):
+Submit on Moodle (in a zip file named `group_xx_project.zip`, `xx` being your group number):
  
 1. **The notebooks `01_flat_terrain.ipynb`, `02_flat_analysis.ipynb` and `03_stairs.ipynb`, fully executed with all outputs saved.**
    Run every cell you rely on, so that all figures, tables and printed results are visible without re-running anything (as if this was a report).
