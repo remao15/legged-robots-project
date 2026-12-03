@@ -180,8 +180,8 @@ def feet_air_time(
     env: ManagerBasedRlEnv,
     sensor_name: str,
     threshold_min: float = 0.05,
-    threshold_max: float = 0.5,
-    command_threshold: float = 0.5,
+    threshold_max: float = 0.3,
+    command_threshold: float = 0.3,
     command_name: str | None = None,
 ) -> torch.Tensor:
     sensor: ContactSensor = env.scene[sensor_name]
@@ -196,6 +196,31 @@ def feet_air_time(
         num_in_air, min=1
     )
     env.extras["log"]["Metrics/air_time_mean"] = mean_air_time
+
+    if command_name is not None:
+        command = env.command_manager.get_command(command_name)
+        if command is not None:
+            linear_norm = torch.norm(command[:, :2], dim=1)
+            angular_norm = torch.abs(command[:, 2])
+            total_command = linear_norm + angular_norm
+            scale = (total_command > command_threshold).float()
+            reward *= scale
+
+    return reward
+
+
+def feet_air_time_touchdown(
+    env: ManagerBasedRlEnv,
+    sensor_name: str,
+    threshold: float = 0.25,
+    command_threshold: float = 0.1,
+    command_name: str | None = None,
+) -> torch.Tensor:
+    sensor: ContactSensor = env.scene[sensor_name]
+    last_air_time = sensor.data.last_air_time
+    assert last_air_time is not None
+    first_contact = sensor.compute_first_contact(env.step_dt)
+    reward = torch.sum((last_air_time - threshold) * first_contact.float(), dim=1)
 
     if command_name is not None:
         command = env.command_manager.get_command(command_name)
