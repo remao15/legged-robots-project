@@ -232,3 +232,38 @@ def feet_air_time_touchdown(
             reward *= scale
 
     return reward
+
+
+def joint_vel_at_standstill(
+    env: ManagerBasedRlEnv,
+    command_name: str,
+    command_threshold: float = 0.1,
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+) -> torch.Tensor:
+    asset: Entity = env.scene[asset_cfg.name]
+    qd = torch.abs(asset.data.joint_vel[:, asset_cfg.joint_ids])
+    command = env.command_manager.get_command(command_name)
+    total_command = torch.norm(command[:, :2], dim=1) + torch.abs(command[:, 2])
+    standing = (total_command <= command_threshold).float()
+    return torch.sum(qd, dim=1) * standing
+
+
+def posture_at_standstill(
+    env: ManagerBasedRlEnv,
+    command_name: str,
+    std: float = 0.25,
+    command_threshold: float = 0.1,
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+) -> torch.Tensor:
+    asset: Entity = env.scene[asset_cfg.name]
+    # deviation of each joint from the default (symmetric) standing pose
+    err = (asset.data.joint_pos[:, asset_cfg.joint_ids]
+           - asset.data.default_joint_pos[:, asset_cfg.joint_ids])
+    # 1.0 when exactly in the default pose, decreasing smoothly as the pose deviates
+    reward = torch.exp(-torch.mean(torch.square(err), dim=1) / std**2)
+
+    # only when the robot is told to stand still
+    command = env.command_manager.get_command(command_name)
+    total_command = torch.norm(command[:, :2], dim=1) + torch.abs(command[:, 2])
+    standing = (total_command <= command_threshold).float()
+    return reward * standing
