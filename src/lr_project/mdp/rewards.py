@@ -267,3 +267,5 @@ def posture_at_standstill(
     total_command = torch.norm(command[:, :2], dim=1) + torch.abs(command[:, 2])
     standing = (total_command <= command_threshold).float()
     return reward * standing
+
+    
