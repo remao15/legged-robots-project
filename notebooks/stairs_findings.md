@@ -1,10 +1,11 @@
 # Stairs: summary of runs and findings (notebook 03)
 
-Status: 2026-12-07. Seed 42 only so far.
+Status: 2026-12-11. Seed 42 for every run; seeds 1 and 2 of Q3 in progress (section 10).
 
 ## 1. Setup shared by every run
 
-- Go2, mjlab + rsl_rl PPO, 4096 envs, **1000 iterations** (~33 min on a V100), policy 50 Hz, episodes 20 s.
+- Go2, mjlab + rsl_rl PPO, 4096 envs, policy 50 Hz, episodes 20 s. Baseline, heading and noslip: 1000 iterations
+  (~33 min on a V100); every run from section 5 on: **500 iterations** (group rule, see section 5).
 - Terrain: 10 rows (step height 0 to 20 cm) x 2 columns (`stairs_down` pyramid, `stairs_up` inverted pyramid).
   Curriculum `terrain_levels_vel`: promote if the robot reaches the edge or walks > 6 m, demote if it walks
   < half the commanded distance. Robots that clear the last level are sent back to a random level.
@@ -14,7 +15,9 @@ Status: 2026-12-07. Seed 42 only so far.
   deterministic policy. Success = terrain edge reached (5.7 m from the start), fall = failure termination,
   stuck = neither after 20 s, progress = fraction of the way to the edge, lateral = max sideways
   distance from the start line. Also: fall type (tipping = bad_orientation, body contact = base_contact),
-  mean body height above the feet, mean nose-down angle.
+  mean body height above the feet, mean nose-down angle. Added later: foot slip, hind feet on the ground
+  (`hind_ground_%`), thigh/hip/calf touching the terrain (`leg_touch_%`), largest heading deviation
+  (`max_yaw_deg`), and an `action_noise` option (Gaussian noise on the actions, to mimic training).
 - Re-running the same evaluation (same seed) changes results by 2-6 points (GPU simulation is not bit-exact):
   differences below ~5 points are not meaningful.
 
@@ -199,10 +202,73 @@ All runs below are evaluated in the common-base environment.
    trying not worth the fall risk.
 3. base_I and base_J are within evaluation noise; base_J is kept as reference (simpler common base).
 
-## 9. Running / to do
+## 9. Rewards to climb 20 cm steps (500 iterations, entropy 0.003, common base)
 
-- [ ] K (`base_K`): base_J + track_linear_velocity std sqrt(0.25) -> sqrt(0.125) (being stuck pays 13 % instead of 37 %).
-- [ ] L (`base_L`): base_J without `vertical_velocity` (the notebook asks whether it makes sense when climbing).
-- [ ] Seeds 1 and 2 for the final configuration.
-- [ ] Notebook clean-up ([ANSWER] cells, every number from an executed cell), videos, best run log folder
-      (without model_0.pt).
+K `07-45-24_base_K` = base_J + track_linear_velocity std sqrt(0.25) -> sqrt(0.125): being stuck now pays 13 %
+of the tracking reward instead of 37 %. Every other run of this section starts from K.
+
+| Run | Change vs K | ~10 cm d / u | 15 cm d / u | 20 cm down | 20 cm up | Max lateral | Note |
+|---|---|---|---|---|---|---|---|
+| K | - | 100 / 99 % | 100 / 100 % | 97 % | 0 % (34 % falls, 66 % stuck, progress 36 %) | 0.52-0.66 m | straightest; tries more than J (more falls, fewer stuck) |
+| M `08-37-28_base_M` | + penalty if a moving foot is < 8 cm above the terrain (-0.2) | - | - | - | - | - | collapsed: robots stop stepping (progress 2 %, ~50 % body-contact falls) |
+| M2 `09-08-54_base_M2` | + positive clearance reward +0.1 (target 8 cm) | 100 / 100 % | 100 / 100 % | 97 % | 0 % (45 % falls) | up to 1.28 m | feet higher but fidgets (reward grows with foot speed) |
+| N `09-39-31_base_N` | flat_orientation -> terrain_orientation -0.4 (plane fitted on the scan) | 98 / 100 % | 100 / 100 % | 92 % | 0 % (90 % stuck) | 0.67-0.96 m | body-contact falls 31 -> 0 %, nose -27.5 deg, leg touch 26 % |
+| M3 `10-05-17_base_M3` | + clearance reward v2 +0.2 (target 12 cm, swing feet only, bounded) | 100 / 100 % | 100 / 100 % | 99 % | 0 % (21 % falls, progress 20 %) | 0.65-0.95 m | |
+| **M4** `10-16-50_base_M4` | M3 + foot acceleration penalty -1e-6 (Rémi's idea) | 100 / 98 % | 100 / 100 % | **100 %** | 0 % (4 % falls, 96 % stuck, progress 39 %) | 0.83-1.04 m | most robust, lowest foot slip, leg touch 35 % at 20 cm up |
+| O `10-49-04_base_O` | action scale thigh/calf 0.65 -> 0.8 | 100 / 99 % | 100 / 98 % | 95 % | 0 % | up to 1.48 m | |
+| P `11-00-22_base_P` | N + M3 + leg splay -0.1 + trot sync -0.05 | 100 / 99 % | 100 / 100 % | 97 % | 0 % (17 % falls) | 0.91-1.26 m | leg touch in descent < 1 % |
+| M4_1000 `11-26-48_base_M4_1000` | M4, **1000 iterations** (control run) | 100 / 100 % | 100 / 100 % | 100 % | 0 % (97 % stuck) | 0.55-0.62 m (down) | hind feet on the ground 82 %: stops at the step |
+| M5 `12-04-41_base_M5` | M4 with adaptive clearance target (obstacle ahead + 5 cm) | 100 / 100 % | 100 / 100 % | 98 % | 0 % (progress 40 %) | 0.76-1.16 m | leg touch 63 % (legs pushed against the riser) |
+| M6 `12-24-04_base_M6` | M5, clearance weight 0.5 + terrain_orientation -0.1 | 100 / 100 % | 100 / 100 % | 100 % | 0 % (12 % falls) | 0.77-1.05 m | fastest (10.9 s) |
+
+L (no `vertical_velocity`) was not run as such; see Q5 in section 10.
+
+**Findings**
+1. Ten reward variants, all 0 % at 20 cm up: robots reach the first step and stop.
+2. Doubling the iterations (M4_1000) does not help: in this setup the 500-iteration budget is not what blocks
+   the 20 cm climb. (The 1000-iteration heading run did climb, but with the heading controller, the old base
+   and entropy 0.01.)
+3. Penalizing a low swing foot (M) penalizes stepping itself: the robot stops stepping. Positive bounded terms are
+   safer than penalties.
+4. M4 (foot acceleration penalty) is the most robust variant: 100 % everywhere except 20 cm up, few falls.
+5. `mdp.sensors_acc_norm` is buggy (subtracts gravity on foot index 2 instead of the z axis, wrong output shape):
+   we use `mdp.sensors_acc_l2`.
+
+## 10. Leg collisions and exploration (Q, 500 iterations)
+
+Q1 = M4 without `feet_clearance` (it overlaps with feet_air_time_touchdown) + `leg_collision`
+(`any_contacts_penalty` on thighs, hips and calves, -0.3, bounded: pressing a leg against the step costs more than
+the 0.13 earned by standing still). Q2 = Q1 with flat_orientation -> terrain_orientation -0.4.
+Q3 = Q2 with entropy_coef 0.003 -> 0.006. Q4 = Q3 + tracking weight 1.0 -> 1.5. Q5 = Q3 without vertical_velocity.
+
+| Run | Entropy | ~10 cm d / u | 15 cm d / u | 20 cm down | 20 cm up | Max lateral |
+|---|---|---|---|---|---|---|
+| Q1 `12-53-48` | 0.003 | 100 / 100 % | 100 / 100 % | 93 % (7 % falls) | 0 % (42 % falls, 58 % stuck) | 0.28-0.75 m |
+| Q2 `13-37-12` | 0.003 | 100 / 100 % | 96 / 100 % | 96 % | 0 % (93 % stuck) | 0.27-0.80 m |
+| **Q3** `13-48-43` | **0.006** | 16 / 99 % | 38 / 100 % | 43 % (11 % falls, 46 % stuck) | **98 %** | 0.64-0.89 m |
+| Q4 | 0.006 | 16 / 93 % | 25 / 100 % | 12 % (57 % falls) | 0 % (82 % stuck) | 0.20-1.02 m |
+| Q5 `15-16-17` | 0.006 | 49 / 99 % | 63 / 100 % | 30 % (48 % falls) | 0 % (95 % stuck) | **0.21-0.51 m** |
+
+(`13-05-07_base_Q2` is a partial run stopped by a GPU out-of-memory error: select runs that contain model_499.pt.)
+
+**Findings**
+1. **Q3 is the first policy that climbs 20 cm steps (98 %).** Q2 and Q3 have identical rewards: only the
+   entropy coefficient changed. Q3's policy std stays at ~0.42 at the end of training (~0.24 for the 0.003 runs):
+   it kept exploring and found the climbing motion. Leg touch while climbing 20 cm: 3 % (M4: 35 %).
+2. Q3 descends slowly: few falls, but robots reach only 87-92 % of the way in 20 s (time to edge 18-19 s,
+   vs ~13 s for Q2). Hypothesis: as in section 7 (H vs I), it learned to step down *with* its exploration noise
+   and hesitates with the deterministic policy. Check: evaluate Q3 with action noise 0.4 (notebook 3.4, check 1).
+3. Q4 (faster tracking) descends worse and no longer climbs. Q5 descends better at 10-15 cm and drifts the least
+   of all runs, but tips over at 20 cm down and no longer climbs.
+4. With entropy 0.006, 1 run out of 3 climbs 20 cm steps: the climb may be fragile, or seed luck.
+   **Seeds 1 and 2 of Q3 decide whether it is reproducible.**
+
+## 11. To do
+
+- [ ] Evaluate `base_Q3_seed1` and `base_Q3_seed2` (notebook 3.4, `MAIN_RUNS`) and check 1 (Q3 with action noise).
+- [ ] Choose the final policy: Q3 if the seeds also climb 20 cm; otherwise M4 (reliable except 20 cm up), and
+      report honestly that 1 run in 3 learned to climb 20 cm.
+- [ ] Videos for the slides: baseline (diagonal climb), heading (straight climb), M4 (stops at 20 cm),
+      Q3 (20 cm climb).
+- [ ] Log folder of the final run without model_0.pt; push notebook 03 and this file.
+- [ ] Tell Rémi: the foot acceleration idea made M4 the most robust variant; `mdp.sensors_acc_norm` is buggy.
