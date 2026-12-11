@@ -1,6 +1,24 @@
 # Stairs: summary of runs and findings (notebook 03)
 
-Status: 2026-12-11. Seed 42 for every run; seeds 1 and 2 of Q3 in progress (section 10).
+Status: 2026-12-11. Seed 42 for every run, except the seed checks (sections 11 and 12).
+Code of every run: `notebooks/03_stairs.ipynb` (one function per experiment, phases 1 to 6).
+
+## 0. The path in one table
+
+Goal: walk forward up and down 10, 15 and 20 cm stairs. Success = % of robots that reach the end of the terrain.
+
+| Step | Question | Answer | Section |
+|---|---|---|---|
+| Baseline (1000 it.) | Does the configuration of 3.1 cross stairs? | Descends well, but climbs diagonally: 4 % up at 20 cm | 2 |
+| A, B (1000 it.) | Does steering straight help? | Heading controller: climb 4 -> 100 %, but worse descent, and it hides a turning bias (0 % when switched off) | 3, 4 |
+| Rules | - | 500 iterations max, no heading controller | 5 |
+| Diagnosis | Why does the 500-it. baseline stop at the edges? | It crosses steps only with its exploration noise | 6 |
+| D to I | Walk straight without the controller | Heading observation + bounded penalty; entropy 0.01 -> 0.003 makes the deterministic policy decisive | 7 |
+| base_I, J, K | Same base as Rémi | 10 and 15 cm solved both ways; 20 cm up: 0 % | 8, 9 |
+| M to M6, N, O, P | Can rewards unlock the 20 cm climb? | No (10 variants, even 1000 it.); M4 most robust | 9 |
+| Q1 to Q5 | Leg collisions, more exploration | Entropy 0.006 (Q3): first 20 cm climb (98 %), but timid descent; 1 seed out of 3 | 10, 11 |
+| R1, R2, R3 | Explore, then lower the entropy (annealing) | Descent fixed; the climb needs 600 it. (R3: 6/6 tests) | 12 |
+| Final choice | | R2 within the rule; R3 if 600 it. are accepted | 13 |
 
 ## 1. Setup shared by every run
 
@@ -9,7 +27,7 @@ Status: 2026-12-11. Seed 42 for every run; seeds 1 and 2 of Q3 in progress (sect
 - Terrain: 10 rows (step height 0 to 20 cm) x 2 columns (`stairs_down` pyramid, `stairs_up` inverted pyramid).
   Curriculum `terrain_levels_vel`: promote if the robot reaches the edge or walks > 6 m, demote if it walks
   < half the commanded distance. Robots that clear the last level are sent back to a random level.
-- Commands: forward only (`rel_forward_envs=1.0`), vx in [0.3, 0.8] m/s, vy = wz = 0.
+- Commands: forward only (`rel_forward_envs=1.0`), vx in [0.3, 0.8] m/s ([0.3, 0.6] from section 8), vy = wz = 0.
 - **Evaluation** (`evaluate_stairs` in notebook 03): 200 robots (100 up, 100 down), constant command vx = 0.5,
   every row at the same difficulty (0.5 = ~10 cm steps, 1.0 = 20 cm steps), first episode only, 20 s, seed 42,
   deterministic policy. Success = terrain edge reached (5.7 m from the start), fall = failure termination,
@@ -109,13 +127,14 @@ high. Descent slower with small steps, legs still rub. Descent looked similar to
 3. Interpretation: the diagonal had opposite roles. Defect when climbing (longer path), but possibly a safety
    strategy when descending (legs reach the lower step one after the other). The eye missed the falls.
 4. Overall at 20 cm (mean of up and down): ~84 % vs ~47 % for the baseline.
-5. Single seed: differences are far above the evaluation noise, but seeds 1 and 2 are still needed.
+5. Single seed: differences are far above the evaluation noise. Not repeated with other seeds, because the heading
+   controller was abandoned (section 5).
 6. The heading policy keeps its body ~7 cm higher when descending (+40 %), and all its descent falls are
    tipping over (bad_orientation), none body contact. Consistent with the hypothesis: higher centre of mass
    and no more hind legs used as a brake -> tips forward. But two things changed at once (body height and
    straight descent), so the cause is not isolated.
-7. No posture-related reward was changed, so the posture change is unexplained: to check with seed 1
-   before trying to fix the descent.
+7. No posture-related reward was changed, so the posture change is unexplained. Not investigated further, since
+   the heading controller was abandoned (section 5).
 
 ## 4. Experiment B: foot-slip penalty (1000 iterations, heading controller on)
 
@@ -225,9 +244,9 @@ L (no `vertical_velocity`) was not run as such; see Q5 in section 10.
 
 **Findings**
 1. Ten reward variants, all 0 % at 20 cm up: robots reach the first step and stop.
-2. Doubling the iterations (M4_1000) does not help: in this setup the 500-iteration budget is not what blocks
-   the 20 cm climb. (The 1000-iteration heading run did climb, but with the heading controller, the old base
-   and entropy 0.01.)
+2. Doubling the iterations (M4_1000) does not help: with entropy 0.003, the 500-iteration budget is not what
+   blocks the 20 cm climb. (The 1000-iteration heading run did climb, but with the heading controller, the old base
+   and entropy 0.01.) With more exploration (0.006), the budget does matter: section 12.
 3. Penalizing a low swing foot (M) penalizes stepping itself: the robot stops stepping. Positive bounded terms are
    safer than penalties.
 4. M4 (foot acceleration penalty) is the most robust variant: 100 % everywhere except 20 cm up, few falls.
@@ -257,18 +276,93 @@ Q3 = Q2 with entropy_coef 0.003 -> 0.006. Q4 = Q3 + tracking weight 1.0 -> 1.5. 
    it kept exploring and found the climbing motion. Leg touch while climbing 20 cm: 3 % (M4: 35 %).
 2. Q3 descends slowly: few falls, but robots reach only 87-92 % of the way in 20 s (time to edge 18-19 s,
    vs ~13 s for Q2). Hypothesis: as in section 7 (H vs I), it learned to step down *with* its exploration noise
-   and hesitates with the deterministic policy. Check: evaluate Q3 with action noise 0.4 (notebook 3.4, check 1).
+   and hesitates with the deterministic policy. Confirmed in section 11 (check 1).
 3. Q4 (faster tracking) descends worse and no longer climbs. Q5 descends better at 10-15 cm and drifts the least
    of all runs, but tips over at 20 cm down and no longer climbs.
 4. With entropy 0.006, 1 run out of 3 climbs 20 cm steps: the climb may be fragile, or seed luck.
-   **Seeds 1 and 2 of Q3 decide whether it is reproducible.**
+   **Seeds 1 and 2 of Q3 decide whether it is reproducible** (section 11).
 
-## 11. To do
+## 11. Q3: seed check and action-noise check
 
-- [ ] Evaluate `base_Q3_seed1` and `base_Q3_seed2` (notebook 3.4, `MAIN_RUNS`) and check 1 (Q3 with action noise).
-- [ ] Choose the final policy: Q3 if the seeds also climb 20 cm; otherwise M4 (reliable except 20 cm up), and
-      report honestly that 1 run in 3 learned to climb 20 cm.
+**Seeds** (same configuration, seeds 1 and 2 for both the environment and the network; ranges = two evaluations):
+
+| Run | ~10 cm d / u | 15 cm d / u | 20 cm down | 20 cm up |
+|---|---|---|---|---|
+| Q3 seed 42 `13-48-43` | 17-18 / 98-100 % | 36-38 / 99-100 % | 49-50 % | **95-99 %** |
+| Q3 seed 1 `16-21-12_base_Q3_seed1` | 55-60 / 99-100 % | 44-47 / 99 % | 54-60 % (tipping falls) | 0 % |
+| Q3 seed 2 `16-32-44_base_Q3_seed2` | 99 / 99-100 % | 89-90 / 100 % | 80 % | 0 % |
+
+**Check 1: Q3 with Gaussian noise 0.4 added to its actions** (close to its training std of ~0.42):
+
+| Steps | Direction | Noise 0 | Noise 0.4 |
+|---|---|---|---|
+| ~10 cm | down | 16 % (time to edge 19.2 s) | **100 %** (10.9 s) |
+| 20 cm | down | 43 % | **97 %** |
+| 20 cm | up | 99 % | 76 % (24 % falls) |
+
+**Findings**
+1. The 20 cm climb is **not reproducible**: 1 seed out of 3. Entropy 0.006 makes it possible, not certain.
+2. Seeds 1 and 2 also descend poorly with the deterministic policy: the slow descent comes with entropy 0.006,
+   not with seed 42.
+3. Check 1 confirms the hypothesis of section 10: Q3 learned to step down **with** its exploration noise.
+   With that noise it descends perfectly. Its mean action alone is too timid (robots stuck, not falling).
+
+## 12. Entropy annealing (R)
+
+Idea: keep Q3's exploration (0.006) to learn, then train 100 more iterations with less entropy, so the policy std
+shrinks and the mean action becomes decisive. The runs are started from a Q3 checkpoint with `resume_from`
+(actor and critic weights, including the std; optimizer and iteration counter restart, so the last checkpoint is
+`model_99.pt`).
+
+| Run | Start from | Then | Total | ~10 cm d / u | 15 cm d / u | 20 cm down | 20 cm up |
+|---|---|---|---|---|---|---|---|
+| Q3 `13-48-43` | - | - | 500 | 19 / 100 % | 37 / 100 % | 50 % (36 % stuck) | 98 % |
+| R1 `17-00-23_base_R1` | Q3 model_400 | 100 it., entropy 0 | 500 | 99 / 100 % | 100 / 100 % | 98 % | 0 % |
+| R2 `17-02-46_base_R2` | Q3 model_400 | 100 it., entropy 0.003 | 500 | 100 / 100 % | 99-100 / 100 % | 95-98 % | 0 % (98 % stuck) |
+| **R3** `17-24-23_base_R3_600` | Q3 model_499 | 100 it., entropy 0.003 | **600** | **100 / 100 %** | **100 / 100 %** | **99 %** | **100 %** |
+
+Details (same evaluation as the table): time to edge, sideways drift and heading drift.
+
+| Run | Time to edge | Max lateral | Max yaw |
+|---|---|---|---|
+| Q3 | 15.5-19.2 s | 63-91 cm | ~11.7 deg |
+| R2 | 12.1-13.7 s | 45-65 cm | ~10 deg |
+| R3 | 12.1-12.9 s | 32-50 cm | ~7.8 deg |
+
+**Iteration test (Q3 checkpoints, 20 cm steps):**
+
+| Checkpoint | 20 cm up | 20 cm down |
+|---|---|---|
+| model_300 | 0 % | 72 % |
+| model_400 | 0 % (82 % stuck) | 9 % |
+| model_499 | 98 % | 50 % |
+
+**Findings**
+1. Annealing fixes the descent: 100 iterations at entropy 0 or 0.003 bring it back to 95-100 % at every height.
+2. R1 and R2 lose the 20 cm climb because they start from model_400, and **Q3 learns to climb 20 cm steps only
+   between iterations 400 and 499**. Within 500 iterations, there is no room for both exploring and annealing.
+3. R3 (500 + 100 iterations) is the **only policy that passes all 6 tests**, and it is also the fastest and the
+   straightest of all runs without controller. It is outside the 500-iteration rule, and seed 42 only (seeds 1 and
+   2 of Q3 never learned to climb, so annealing them cannot give a climb).
+4. A drift remains even for R3: 30-50 cm sideways and ~8 deg over 5.7 m.
+5. R2 seed check (`base_R2_seed1`, `base_R2_seed2`, from Q3 seeds 1 and 2 model_400): cells ready in phase 6,
+   not run yet.
+
+## 13. Final choice
+
+- **Within the group rule (500 iterations): R2.** 95-100 % down at every height and up to 15 cm; 0 % up at 20 cm
+  (it stops in front of the step, it does not fall). Pending: its seed check.
+- **R3 (600 iterations)** is the best policy (6/6 tests), but it breaks the 500-iteration rule. To decide with the
+  group (and the TA if needed): final policy, or control run shown next to R2.
+- Story for the report: rewards alone (10 variants) did not unlock the 20 cm climb; more exploration did (Q3, but
+  1 seed in 3), at the cost of a timid deterministic descent; lowering the exploration at the end (annealing)
+  fixes the descent.
+
+## 14. To do
+
+- [ ] Run the R2 seed check (notebook phase 6), then the results table of 3.4.
+- [ ] Group decision on R3 (600 iterations); ask the TA if needed.
 - [ ] Videos for the slides: baseline (diagonal climb), heading (straight climb), M4 (stops at 20 cm),
-      Q3 (20 cm climb).
-- [ ] Log folder of the final run without model_0.pt; push notebook 03 and this file.
+      Q3 or R3 (20 cm climb), R2.
+- [ ] Log folder of the final run without model_0.pt.
 - [ ] Tell Rémi: the foot acceleration idea made M4 the most robust variant; `mdp.sensors_acc_norm` is buggy.
