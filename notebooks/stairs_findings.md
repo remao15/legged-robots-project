@@ -114,11 +114,95 @@ high. Descent slower with small steps, legs still rub. Descent looked similar to
 7. No posture-related reward was changed, so the posture change is unexplained: to check with seed 1
    before trying to fix the descent.
 
-## 4. To do
+## 4. Experiment B: foot-slip penalty (1000 iterations, heading controller on)
 
-- [ ] Train heading with seed 1 (`make_heading_env_cfg(seed=1)`, `make_rl_cfg(seed=1)`) and check if the high
-      posture and the descent falls are reproduced.
-- [ ] Then one experiment on the descent (options: heading stiffness 0.5 to allow a slight angle, or a foot-slip
-      penalty against dragging legs).
+Question: *the descent falls come with dragging hind legs: does penalizing foot slip help?*
+Single change vs heading: `feet_slip` penalty.
+
+- `2026-12-10_20-01-38_noslip` (weight -0.5): failed. Stuck at curriculum level 0 until it. ~600, started
+  recovering, stopped at ~728. A large unbounded penalty makes ending the episode (falling) the cheapest option.
+- `2026-12-10_20-23-28_noslip_0.1` (weight -0.1), model_999, heading controller on:
+
+| Steps | Direction | baseline | heading | noslip_0.1 |
+|---|---|---|---|---|
+| ~10 cm | down | 100 % | 41 % | 100 % |
+| ~10 cm | up | 48 % | 100 % | 100 % |
+| 20 cm | down | 85 % | 64 % (29 % falls) | 36 % (64 % tipping falls, nose-down 6.8 deg) |
+| 20 cm | up | 5 % | 100 % | 100 % |
+
+Hind-foot slip: 7.3 / 10.7 cm/s (heading 13.6 / 16.6). Slip halved, but 20 cm descent much worse:
+the dragging hind legs were acting as a brake.
+
+**Controller ON/OFF test (noslip_0.1):** ON: 100 % at ~10 cm. OFF (yaw-rate command forced to 0):
+0 % everywhere, robots turn 157-175 deg. The heading controller was hiding a strong yaw bias.
+
+## 5. Change of rules (2026-12-11)
+
+- Notebook 01 says `max_iterations=500  # DO NOT INCREASE`. Group decision: runs already done at 1000 are kept,
+  **all new runs use 500 iterations**.
+- Notebook 03: forward locomotion only (vy = wz = 0). Group decision: **assume the heading controller is not
+  allowed**. It stays in the notebook, but every evaluation from here on is done **without** it.
+- Checked with grep: the only written rules are `max_iterations` and "do not change `ang_vel_z`". Section 3.2
+  *recommends* (does not require) keeping the PPO parameters.
+- New priority: go straight without a controller, and cross step edges with the deterministic policy at 500 it.
+
+## 6. Diagnosis at 500 iterations (no controller)
+
+- Baseline checkpoints at ~10 cm (down / up): model_500 0 / 0 %, 600 59 / 0 %, 700 100 / 24 %,
+  800 100 / 17 %, 900 100 / 15 %. Up drift 5.4-5.5 m, 66-83 deg.
+- Baseline model_500 at ~10 cm with Gaussian noise added to the actions (0 / 0.3 / 0.5):
+  down 0 / 66 / 99 %, up 0 / 31 / 98 %. **The deterministic policy freezes at the first step edge;
+  the exploration noise is what carries it over during training.**
+
+## 7. Experiments D-I (500 iterations, seed 42, no controller, deterministic evaluation)
+
+| Run | Change | ~10 cm down / up | 20 cm down / up | Max yaw | Note |
+|---|---|---|---|---|---|
+| D `02-55-38_yaw_0.5` | baseline + heading_alignment +0.5 (exp, no heading obs) | 0 / 0 % | 0 / 0 % | 8-21 deg | barely moves (progress 6-13 %) |
+| E `04-00-33_std0.5` | baseline + init_std 0.5 | 0 / 0 % | 0 / 0 % | - | std rises back to ~0.55; first try crashed (NaN obs, it. 366) |
+| F `04-26-01_touchdown` | `feet_air_time` -> `feet_air_time_touchdown` 0.5 (thr 0.15 s) | 53 / 3 % | 30 / 2 % | 29-77 deg | moves well, drifts 1.5-5.2 m |
+| G `04-48-58_straight` | F + heading obs (sin/cos yaw) + heading_alignment +0.5 | 0 / 0 % | 0 / 0 % | 7-10 deg | straight, but over-cautious (tiny steps) |
+| H `05-18-16_straight_pen` | F + heading obs + penalty -0.5 (1 - exp(-yaw^2/0.25)) | 0 / 0 % | 0 / 0 % | 6-9 deg | straight; progress 44 / 78 % |
+| H + action noise 0.3 | (evaluation only) | 100 / 100 % | 99 / 0 % | 8-10 deg | the policy CAN walk, it relies on noise |
+| I `05-50-04_straight_pen_ent` | H + entropy_coef 0.01 -> 0.003 | **100 / 100 %** | 87 / 0 % | 6-9 deg | std 0.5 -> 0.25, smoother actions |
+
+**Findings**
+1. Without seeing its heading, the policy cannot correct drift (D). The heading observation fixes it (G, H).
+2. A positive per-step reward (D, G) acts as a survival bonus: the robot becomes over-cautious.
+   A bounded penalty equal to 0 when aligned (H) does not.
+3. An unbounded penalty (noslip -0.5, flat 3a) teaches the robot to fall on purpose.
+4. The deterministic freeze is caused by the policy relying on exploration noise. Lowering `entropy_coef`
+   lets the std shrink during training (0.5 -> 0.25), and the mean action alone becomes decisive (H -> I:
+   0 % -> 100 % at ~10 cm, the only change).
+5. I fails to climb 20 cm: 96 % falls by body contact, legs touch the steps 19 % of the time.
+
+## 8. Common base with Rémi (2026-12-11)
+
+Rémi's values (dev branch) adopted for everything except the rewards, via `to_common_base(cfg)`:
+vx in [0.3, 0.6]; observation noise ang. vel. ±0.2, joint vel. ±1.5, terrain scan ±0.05 (the values of
+Rudin et al.); reset x, y ±0.25 m, z 0-0.03 m, roll/pitch ±0.05; base CoM offset x, y ±2.5 cm, z ±3 cm.
+Kept from our side: heading observation + bounded penalty, entropy_coef 0.003.
+All runs below are evaluated in the common-base environment.
+
+| Run | ~10 cm down / up | 15 cm down / up | 20 cm down / up | Max lateral | Note |
+|---|---|---|---|---|---|
+| I (old base) | 100 / 99 % | 100 / 99 % | 99 / 0 % (88 % falls) | 0.1-0.5 m | robust to the extra noise |
+| base_I `06-52-02_base_I` | 100 / 99 % | 100 / 100 % | 87 / 0 % (92 % stuck) | 0.2-1.05 m | nose up ~23 deg when stuck |
+| base_J `07-03-22_base_J` | 100 / 98 % | 100 / 99 % | 94 / 0 % (84 % stuck) | 0.25-0.9 m | base_I + Rémi's energy weights (torques -1e-4, power -2.5e-4) |
+
+(`07-23-35_base_I` is an accidental run with only model_0: select runs that contain model_499.pt.)
+
+**Findings**
+1. Up to 15 cm, both directions are solved (~100 %), with no controller and realistic sensor noise.
+2. The remaining wall is climbing 20 cm: robots no longer fall, they stay stuck with the front legs on the
+   upper step. Stuck still earns 37 % of the velocity-tracking reward (exp(-0.5^2 / 0.25)), which may make
+   trying not worth the fall risk.
+3. base_I and base_J are within evaluation noise; base_J is kept as reference (simpler common base).
+
+## 9. Running / to do
+
+- [ ] K (`base_K`): base_J + track_linear_velocity std sqrt(0.25) -> sqrt(0.125) (being stuck pays 13 % instead of 37 %).
+- [ ] L (`base_L`): base_J without `vertical_velocity` (the notebook asks whether it makes sense when climbing).
 - [ ] Seeds 1 and 2 for the final configuration.
-- [ ] Videos for the slides: baseline (diagonal climb, dragging hind legs), heading (straight climb, descent falls).
+- [ ] Notebook clean-up ([ANSWER] cells, every number from an executed cell), videos, best run log folder
+      (without model_0.pt).
