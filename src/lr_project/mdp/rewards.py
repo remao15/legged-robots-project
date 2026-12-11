@@ -268,4 +268,18 @@ def posture_at_standstill(
     standing = (total_command <= command_threshold).float()
     return reward * standing
 
+
+def track_heading(
+    env: ManagerBasedRlEnv,
+    std: float = 0.5,
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+) -> torch.Tensor:
+    asset: Entity = env.scene[asset_cfg.name]
+    yaw = asset.data.heading_w
+    return torch.exp(-torch.square(yaw) / std**2)
+
+def heading_error_sq(env, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
+    yaw = env.scene[asset_cfg.name].data.heading_w
+    return torch.square(yaw)
+
     
