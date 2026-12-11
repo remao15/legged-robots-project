@@ -180,8 +180,8 @@ def feet_air_time(
     env: ManagerBasedRlEnv,
     sensor_name: str,
     threshold_min: float = 0.05,
-    threshold_max: float = 0.5,
-    command_threshold: float = 0.5,
+    threshold_max: float = 0.3,
+    command_threshold: float = 0.3,
     command_name: str | None = None,
 ) -> torch.Tensor:
     sensor: ContactSensor = env.scene[sensor_name]
@@ -207,3 +207,79 @@ def feet_air_time(
             reward *= scale
 
     return reward
+
+
+def feet_air_time_touchdown(
+    env: ManagerBasedRlEnv,
+    sensor_name: str,
+    threshold: float = 0.25,
+    command_threshold: float = 0.1,
+    command_name: str | None = None,
+) -> torch.Tensor:
+    sensor: ContactSensor = env.scene[sensor_name]
+    last_air_time = sensor.data.last_air_time
+    assert last_air_time is not None
+    first_contact = sensor.compute_first_contact(env.step_dt)
+    reward = torch.sum((last_air_time - threshold) * first_contact.float(), dim=1)
+
+    if command_name is not None:
+        command = env.command_manager.get_command(command_name)
+        if command is not None:
+            linear_norm = torch.norm(command[:, :2], dim=1)
+            angular_norm = torch.abs(command[:, 2])
+            total_command = linear_norm + angular_norm
+            scale = (total_command > command_threshold).float()
+            reward *= scale
+
+    return reward
+
+
+def joint_vel_at_standstill(
+    env: ManagerBasedRlEnv,
+    command_name: str,
+    command_threshold: float = 0.1,
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+) -> torch.Tensor:
+    asset: Entity = env.scene[asset_cfg.name]
+    qd = torch.abs(asset.data.joint_vel[:, asset_cfg.joint_ids])
+    command = env.command_manager.get_command(command_name)
+    total_command = torch.norm(command[:, :2], dim=1) + torch.abs(command[:, 2])
+    standing = (total_command <= command_threshold).float()
+    return torch.sum(qd, dim=1) * standing
+
+
+def posture_at_standstill(
+    env: ManagerBasedRlEnv,
+    command_name: str,
+    std: float = 0.25,
+    command_threshold: float = 0.1,
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+) -> torch.Tensor:
+    asset: Entity = env.scene[asset_cfg.name]
+    # deviation of each joint from the default (symmetric) standing pose
+    err = (asset.data.joint_pos[:, asset_cfg.joint_ids]
+           - asset.data.default_joint_pos[:, asset_cfg.joint_ids])
+    # 1.0 when exactly in the default pose, decreasing smoothly as the pose deviates
+    reward = torch.exp(-torch.mean(torch.square(err), dim=1) / std**2)
+
+    # only when the robot is told to stand still
+    command = env.command_manager.get_command(command_name)
+    total_command = torch.norm(command[:, :2], dim=1) + torch.abs(command[:, 2])
+    standing = (total_command <= command_threshold).float()
+    return reward * standing
+
+
+def track_heading(
+    env: ManagerBasedRlEnv,
+    std: float = 0.5,
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+) -> torch.Tensor:
+    asset: Entity = env.scene[asset_cfg.name]
+    yaw = asset.data.heading_w
+    return torch.exp(-torch.square(yaw) / std**2)
+
+def heading_error_sq(env, asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG) -> torch.Tensor:
+    yaw = env.scene[asset_cfg.name].data.heading_w
+    return torch.square(yaw)
+
+    

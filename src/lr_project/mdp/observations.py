@@ -114,6 +114,15 @@ def projected_gravity_b(
     asset: Entity = env.scene[asset_cfg.name]
     return asset.data.projected_gravity_b
 
+def heading_sin_cos(
+    env: ManagerBasedRlEnv,
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+) -> torch.Tensor:
+    """Base heading w.r.t. the start direction (+x), as (sin, cos): smooth, no jump at +-180 deg."""
+    asset: Entity = env.scene[asset_cfg.name]
+    yaw = asset.data.heading_w
+    return torch.stack([torch.sin(yaw), torch.cos(yaw)], dim=-1)
+
 
 #####################################
 # POLICY STATES
