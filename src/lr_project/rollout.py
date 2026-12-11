@@ -33,6 +33,10 @@ class Rollout:
     foot_grf: (
         np.ndarray
     )  # (N, T, 4, 3), ground reaction forces on each foot, world frame (N)
+    # Additional stability evaluation data
+    foot_pos: np.ndarray | None = None
+    com_pos: np.ndarray | None = None
+
     meta: dict = field(
         default_factory=dict
     )  # evaluation settings (checkpoint, commands, ...)
@@ -56,7 +60,7 @@ class Rollout:
         arrays = {
             f.name: np.asarray(getattr(self, f.name))
             for f in fields(self)
-            if f.name != "meta"
+            if f.name != "meta" and getattr(self, f.name) is not None
         }
         np.savez_compressed(path, **arrays, meta=np.array(json.dumps(self.meta)))
         return path

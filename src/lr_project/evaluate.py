@@ -101,6 +101,24 @@ def collect_rollouts(
     foot_grf = torch.zeros(num_envs, num_steps, 4, 3, dtype=torch.float, device=device)
     foot_height = torch.zeros(num_envs, num_steps, 4, dtype=torch.float, device=device)
 
+    # Stability evaluation buffers
+    foot_pos = torch.zeros(
+        num_envs, num_steps, 4, 3,
+        dtype=torch.float, device=device
+    )
+
+    com_pos = torch.zeros(
+        num_envs, num_steps, 3,
+        dtype=torch.float, device=device
+    )
+
+    body_masses = env.sim.model.body_mass
+
+    if body_masses.ndim == 1:
+        body_masses = body_masses.expand(num_envs, -1)
+
+    body_masses = body_masses[:, robot.indexing.body_ids]
+
     try:
         with torch.inference_mode():
             for step in trange(num_steps):
@@ -124,6 +142,20 @@ def collect_rollouts(
                     :, site_ids, 2
                 ]
 
+                # World-frame foot positions
+                foot_pos[alive, step, :] = (
+                    robot.data.site_pos_w[alive][:, site_ids, :]
+                )
+
+                # Whole-robot center of mass
+                positions = robot.data.body_com_pos_w[alive]
+                masses = body_masses[alive]
+
+                com_pos[alive, step, :] = (
+                    (positions * masses.unsqueeze(-1)).sum(dim=1)
+                    / masses.sum(dim=1, keepdim=True)
+                )
+
             mass = _robot_mass(env, robot)
 
     finally:
@@ -145,6 +177,8 @@ def collect_rollouts(
         foot_contact=foot_contact.cpu().numpy(),
         foot_grf=foot_grf.cpu().numpy(),
         foot_height=foot_height.cpu().numpy(),
+        foot_pos=foot_pos.cpu().numpy(),
+        com_pos=com_pos.cpu().numpy(),
         meta=meta,
     )
 
